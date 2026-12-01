@@ -1,43 +1,43 @@
-import { TREBLE_STAVE, test } from "./helpers"
+import { TREBLE_STAVE, TREBLE_WIDE, test } from "./helpers"
 import { ChapterDef } from "./types"
 
-const WIDE_TREBLE = "A3 B3 C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5 A5 B5 C6"
-
 export const chapter4: ChapterDef = {
-  id: "c4",
-  title: "Beyond the Treble Stave",
-  description: "Ledger lines above and below, middle C, and wider intervals",
+  id: "k4",
+  title: "Key Signatures",
+  description: "G and F major: sharps and flats written once, for every note of their letter",
   lessons: [
     {
-      id: "c4l1", title: "Middle C and D",
-      intro: "Below the stave, short ledger lines carry on the pattern. Middle C sits on the first one; D hangs just under the stave.",
-      notes: { treble: "C4 D4" }, reviewNotes: { treble: TREBLE_STAVE }, difficulty: 1,
+      id: "k4l1", title: "One sharp: G major",
+      intro: "A key signature sits just after the clef, on every line of music. G major's is one sharp, on the F line: from then on, every F is F♯, in every octave, though no sharp is written beside it.",
+      notes: { treble: "F4 F5" }, reviewNotes: { treble: TREBLE_STAVE }, reviewShare: 0.5,
+      newKeys: [1], keySignatures: [1], difficulty: 2, groupSize: [1, 3],
     },
     {
-      id: "c4l2", title: "G and A above",
-      intro: "Above the top line, G sits on top of the stave, and A on the first ledger line.",
-      notes: { treble: "G5 A5" }, reviewNotes: { treble: TREBLE_STAVE }, difficulty: 2,
+      id: "k4l2", title: "One flat: F major",
+      intro: "F major's key signature is one flat, on the B line: every B is B♭.",
+      notes: { treble: "B4" }, reviewNotes: { treble: TREBLE_STAVE }, reviewShare: 0.5,
+      newKeys: [-1], keySignatures: [-1], difficulty: 2, groupSize: [1, 3],
     },
     {
-      id: "c4l3", title: "B and C, higher still",
-      intro: "Above A: B sits on the first ledger line, C on the second.",
-      notes: { treble: "B5 C6" }, reviewNotes: { treble: "F5 G5 A5" }, difficulty: 2,
+      id: "k4l3", title: "Which key?",
+      intro: "No sharps or flats is C major. One sharp is G major; one flat is F major. Look for the key signature first, then read the notes.",
+      notes: { treble: TREBLE_STAVE }, difficulty: 2, groupSize: [1, 2],
+      mix: { readKey: 2, readNotes: 1 },
     },
     {
-      id: "c4l4", title: "A and B below",
-      intro: "Under middle C: B hangs below its ledger line, and A sits on a second one.",
-      notes: { treble: "A3 B3" }, reviewNotes: { treble: "C4 D4 E4" }, difficulty: 2,
+      id: "k4l4", title: "Read the key first",
+      intro: "Each exercise may be in C, G or F major. Check the key signature before you read!",
+      notes: { treble: TREBLE_STAVE }, difficulty: 3, groupSize: [2, 3],
     },
     {
-      id: "c4l5", title: "4ths, 5ths and octaves",
-      intro: "Wider intervals: a 4th (C up to F), a 5th (C up to G) and an octave (C up to the next C), which lands on the same letter.",
-      notes: { treble: WIDE_TREBLE }, difficulty: 3, intervals: [2, 3, 4, 5, 8],
-      mix: { readInterval: 3, writeInterval: 2, readNotes: 1 },
+      id: "k4l5", title: "Breaking the key",
+      intro: "A natural or other accidental overrides the key signature until the end of the bar. In G major, F♮ is an F with a natural sign, and the next F on that line in the bar is F too.",
+      notes: { treble: TREBLE_STAVE }, keySignatures: [1, -1], accidentals: true, chromatic: 1,
+      difficulty: 3, groupSize: [3, 4], mix: { readNotes: 2, writeNotes: 1 },
     },
   ],
-  test: test("c4t", {
-    notes: { treble: WIDE_TREBLE }, intervals: [2, 3, 4, 5, 8], groupSize: [1, 3],
-    dictation: { count: 2, maxStep: 2, keyGiven: true },
-    mix: { readNotes: 3, writeNotes: 2, readInterval: 2, earDictation: 1 },
+  test: test("k4t", {
+    notes: { treble: TREBLE_WIDE }, accidentals: true, chromatic: 0.25, groupSize: [1, 3],
+    mix: { readNotes: 3, writeNotes: 2, readKey: 1 },
   }),
 }

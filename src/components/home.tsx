@@ -10,7 +10,7 @@ export function Home({ progress, goal }: { progress: Progress, goal: number }): 
     <div className="home">
       <div className="homeHero">
         <h1>Learn to read music</h1>
-        <p>Short lessons, a few minutes each. Read notes, write them on the stave, and train your ear, from your first note on the treble clef to melodies by ear.</p>
+        <p>Short lessons, a few minutes each. Read notes and write them on the stave, from your first note on the treble clef to key signatures and intervals.</p>
       </div>
       <WeekCard progress={progress} goal={goal} />
       <ol className="chapterList">

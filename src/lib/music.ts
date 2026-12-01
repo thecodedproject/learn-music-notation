@@ -44,10 +44,24 @@ export const sameNote = (a: SpelledNote, b: SpelledNote) => a.letter == b.letter
 
 export const samePitch = (a: Pitch, b: Pitch) => sameNote(a, b) && a.octave == b.octave
 
-// writtenAccidental is the accidental to write before a note under a key signature: none
-// if the key signature already gives its letter that accidental
-export function writtenAccidental(p: Pitch, keySignature: KeySignature): number | undefined {
-  return p.accidental == keySignatureAccidental(keySignature, p.letter) ? undefined : p.accidental
+// accidentalInForce is the accidental a note on a line or space is read with after the
+// notes before it in the bar: the last accidental written on that line or space in the
+// bar, or else the key signature's
+export function accidentalInForce(before: Pitch[], letter: number, octave: number, keySignature: KeySignature): number {
+  for (let i = before.length - 1; i >= 0; i--) {
+    if (before[i].letter == letter && before[i].octave == octave) {
+      return before[i].accidental
+    }
+  }
+  return keySignatureAccidental(keySignature, letter)
+}
+
+// writtenAccidentals are the accidentals to write before each of the notes of a bar: none
+// where the key signature, or an accidental earlier in the bar on the same line or space,
+// already gives the note its accidental
+export function writtenAccidentals(notes: Pitch[], keySignature: KeySignature): (number | undefined)[] {
+  return notes.map((p, i) =>
+    accidentalInForce(notes.slice(0, i), p.letter, p.octave, keySignature) == p.accidental ? undefined : p.accidental)
 }
 
 // pitchRange is the lowest and highest stave positions of some pitches

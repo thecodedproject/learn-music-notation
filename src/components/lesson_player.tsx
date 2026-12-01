@@ -1,7 +1,7 @@
-import { Clef, NamingSystem, Pitch, midiNumber, noteLabel } from "music-lib/theory"
+import { Clef, KeySignature, NamingSystem, Pitch, midiNumber, noteLabel } from "music-lib/theory"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { LessonRef } from "../course"
-import { Exercise, generateLesson, lessonMix } from "../lib/lesson_gen"
+import { Exercise, generateLesson, lessonMix, underKey } from "../lib/lesson_gen"
 import { parsePitches } from "../lib/music"
 import { playPhrase, player, stopPlaying } from "../lib/player"
 import { Settings, TEMPO_BPM } from "../lib/settings"
@@ -182,11 +182,9 @@ function ExerciseView(props: ExerciseProps): JSX.Element {
       return <ReadNotesExercise {...props} exercise={ex} />
     case "writeNotes":
     case "writeInterval":
-    case "earDictation":
       return <WriteExercise {...props} exercise={ex} />
     case "readInterval":
     case "readKey":
-    case "earScale":
       return <ChoiceExercise {...props} exercise={ex} />
   }
 }
@@ -232,15 +230,17 @@ function pick(list: string[]): string {
 }
 
 // the new notes a lesson teaches, to meet one by one before it starts - unless the lesson
-// is about something else (intervals or keys), when they're just the notes it uses
-function introNotes(lessonRef: LessonRef): { clef: Clef, pitch: Pitch }[] {
+// is about something else (intervals or keys), when they're just the notes it uses. A
+// lesson on a new key shows them in it.
+function introNotes(lessonRef: LessonRef): { clef: Clef, keySignature: KeySignature, pitch: Pitch }[] {
   const { lesson, isTest } = lessonRef
   const mix = lessonMix(lesson)
   if (isTest || (mix.readNotes == undefined && mix.writeNotes == undefined)) {
     return []
   }
+  const keySignature = lesson.newKeys?.length == 1 ? lesson.newKeys[0] : 0
   const notes = (Object.keys(lesson.notes) as Clef[])
-    .flatMap(clef => parsePitches(lesson.notes[clef]).map(pitch => ({ clef, pitch })))
+    .flatMap(clef => parsePitches(lesson.notes[clef]).map(p => ({ clef, keySignature, pitch: underKey(p, keySignature, clef) })))
   return notes.length <= 9 ? notes : []
 }
 
@@ -265,10 +265,10 @@ function LessonIntro({ lessonRef, naming, onStart, onQuit }: {
 
         {items.length > 0 && (
           <ul className="introItems">
-            {items.map(({ clef, pitch }, i) => (
+            {items.map(({ clef, keySignature, pitch }, i) => (
               <li key={i}>
                 <button type="button" className="introItem" onClick={() => player.playNote(midiNumber(pitch), 1)}>
-                  <Score clef={clef} keySignature={0} notes={[pitch]} size="small" />
+                  <Score clef={clef} keySignature={keySignature} notes={[pitch]} size="small" />
                   <span className="introItemText">{noteLabel(pitch, naming)}</span>
                 </button>
               </li>

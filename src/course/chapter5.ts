@@ -1,43 +1,38 @@
-import { BASS_LINES, BASS_SPACES, BASS_STAVE, test } from "./helpers"
+import { BASS_LINES, BASS_SPACES, BASS_STAVE, BASS_WIDE, TREBLE_WIDE, test } from "./helpers"
 import { ChapterDef } from "./types"
 
 export const chapter5: ChapterDef = {
-  id: "c5",
-  title: "Bass Clef",
-  description: "The lower stave: G B D F A on the lines, A C E G in the spaces",
+  id: "k5",
+  title: "The Bass Clef",
+  description: "The lower stave, in every key so far, and switching between the clefs",
   lessons: [
     {
-      id: "c5l1", title: "F, the bass clef's line",
-      intro: "The bass clef's two dots sit either side of the F line, the fourth line up. Just below it is D, the middle line.",
-      notes: { bass: "F3 D3" }, difficulty: 1,
+      id: "k5l1", title: "The bass lines",
+      intro: "The bass clef's two dots sit either side of its F line, the fourth line up. From the bottom, the lines are G B D F A: Good Boys Do Fine Always.",
+      notes: { bass: BASS_LINES }, keySignatures: [0], difficulty: 2,
     },
     {
-      id: "c5l2", title: "All five lines",
-      intro: "From the bottom, the bass lines are G B D F A: Good Boys Do Fine Always.",
-      notes: { bass: BASS_LINES }, difficulty: 2,
+      id: "k5l2", title: "The bass spaces",
+      intro: "The spaces, from the bottom, are A C E G: All Cows Eat Grass.",
+      notes: { bass: BASS_SPACES }, reviewNotes: { bass: BASS_LINES }, keySignatures: [0], difficulty: 2,
     },
     {
-      id: "c5l3", title: "The spaces",
-      intro: "The bass spaces, from the bottom, are A C E G: All Cows Eat Grass.",
-      notes: { bass: BASS_SPACES }, reviewNotes: { bass: BASS_LINES }, difficulty: 2,
+      id: "k5l3", title: "Ledger lines and middle C",
+      intro: "Middle C sits on the first ledger line above the bass stave, just as it sits on the one below the treble. B hangs just above the stave and D above middle C. Below: F hangs under the stave, and E sits on the first ledger line.",
+      notes: { bass: "B3 C4 D4 F2 E2" }, reviewNotes: { bass: BASS_STAVE }, keySignatures: [0], difficulty: 3,
     },
     {
-      id: "c5l4", title: "The whole bass stave",
-      intro: "Line and space take turns going up, a letter at a time: G A B C D E F G A.",
-      notes: { bass: BASS_STAVE }, difficulty: 3, intervals: [2, 3],
-      mix: { readNotes: 2, writeNotes: 2, readInterval: 1 },
+      id: "k5l4", title: "The bass stave in any key",
+      intro: "Key signatures work the same in the bass clef; they just sit lower. G major's sharp is on the F line, the fourth up, and F major's flat on the B line, the second up.",
+      notes: { bass: BASS_WIDE }, difficulty: 3, groupSize: [1, 3],
     },
     {
-      id: "c5l5", title: "Two notes by ear",
-      intro: "Hear the given note and two more, each a step from the last. Write them on the bass stave.",
-      notes: { bass: "C3 D3 E3 F3 G3 A3" }, difficulty: 3,
-      dictation: { count: 2, maxStep: 1, keyGiven: true },
-      mix: { earDictation: 3, readNotes: 1 },
+      id: "k5l5", title: "Treble or bass?",
+      intro: "Each exercise is in one clef or the other, and any key so far. Check the clef and the key before you read.",
+      notes: { treble: TREBLE_WIDE, bass: BASS_WIDE }, difficulty: 4, groupSize: [1, 3],
     },
   ],
-  test: test("c5t", {
-    notes: { bass: BASS_STAVE }, intervals: [2, 3], groupSize: [1, 3],
-    dictation: { count: 2, maxStep: 1, keyGiven: true },
-    mix: { readNotes: 3, writeNotes: 2, readInterval: 1, earDictation: 1 },
+  test: test("k5t", {
+    notes: { treble: TREBLE_WIDE, bass: BASS_WIDE }, accidentals: true, chromatic: 0.2, groupSize: [1, 3],
   }),
 }

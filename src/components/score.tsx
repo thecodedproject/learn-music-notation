@@ -2,7 +2,7 @@ import { Duration, Measure, Pitch } from "music-lib/theory"
 import { Stave, StaveLayout } from "music-lib/react"
 import { Clef, KeySignature } from "music-lib/theory"
 import { ReactNode } from "react"
-import { writtenAccidental } from "../lib/music"
+import { writtenAccidentals } from "../lib/music"
 import "music-lib/react/stave.css"
 import "./score.css"
 
@@ -22,17 +22,18 @@ export interface ScoreProps {
 
 const SCALES = { small: 0.9, normal: 1.6, large: 2.1 }
 
-// noteMeasure puts notes in a bar, a beat apart, with the accidentals the key signature
-// doesn't already give them
+// noteMeasure puts notes in a bar, a beat apart, with the accidentals neither the key
+// signature nor an earlier note in the bar already gives them
 export function noteMeasure(notes: Pitch[], keySignature: KeySignature, minBeats = 0): Measure {
   const single = notes.length == 1 && minBeats <= 1
+  const accidentals = writtenAccidentals(notes, keySignature)
   return {
     numBeats: Math.max(notes.length, minBeats, 1),
     events: notes.map((pitch, i) => ({
       start: i,
       duration: single ? Duration.Whole : Duration.Quarter,
       pitch,
-      accidental: writtenAccidental(pitch, keySignature),
+      accidental: accidentals[i],
       id: i,
     })),
     beams: [],

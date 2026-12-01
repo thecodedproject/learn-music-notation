@@ -2,40 +2,35 @@ import { TREBLE_STAVE, test } from "./helpers"
 import { ChapterDef } from "./types"
 
 export const chapter3: ChapterDef = {
-  id: "c3",
-  title: "Steps and Skips",
-  description: "How far apart two notes are, and your first notes by ear",
+  id: "k3",
+  title: "Sharps, Flats and Naturals",
+  description: "♯ raises a note a semitone, ♭ lowers it, and ♮ cancels them for the rest of the bar",
   lessons: [
     {
-      id: "c3l1", title: "Steps: a 2nd",
-      intro: "From a line to the next space, or a space to the next line, is a step: the interval of a 2nd.",
-      notes: { treble: TREBLE_STAVE }, difficulty: 1, intervals: [2, 3],
-      mix: { readInterval: 3, writeInterval: 1, readNotes: 1 },
+      id: "k3l1", title: "Semitones and sharps",
+      intro: "A semitone is the smallest step: from one key on the piano to the very next, black or white. Most white keys have a black key between them, but E–F and B–C don't: they're a semitone apart. A sharp (♯) raises a note a semitone: F♯ is the black key just above F.",
+      notes: { treble: "F#4 C#5 G#4 D#5" }, reviewNotes: { treble: TREBLE_STAVE }, difficulty: 2, accidentals: true,
     },
     {
-      id: "c3l2", title: "Skips: a 3rd",
-      intro: "From a line to the next line, or a space to the next space, skips a letter: a 3rd.",
-      notes: { treble: TREBLE_STAVE }, difficulty: 2, intervals: [2, 3],
-      mix: { readInterval: 2, writeInterval: 2, readNotes: 1 },
+      id: "k3l2", title: "Flats",
+      intro: "A flat (♭) lowers a note a semitone: B♭ is the black key just below B. Each black key has two names: the one above A is A♯ or B♭.",
+      notes: { treble: "Bb4 Eb5 Ab4 Db5" }, reviewNotes: { treble: "F#4 C#5 " + TREBLE_STAVE }, difficulty: 2, accidentals: true,
     },
     {
-      id: "c3l3", title: "Hearing a step",
-      intro: "You'll be shown a note and hear it, then one more a step above or below. Write the second note.",
-      notes: { treble: "C5 D5 E5 F5 G4 A4 B4" }, difficulty: 2,
-      dictation: { count: 1, maxStep: 1, keyGiven: true },
-      mix: { earDictation: 3, readInterval: 1 }, intervals: [2, 3],
+      id: "k3l3", title: "Naturals and the bar",
+      intro: "A sharp or flat lasts until the end of the bar: a second F on the same line after an F♯ is F♯ too, with nothing written. To go back to F, a natural sign (♮) cancels it.",
+      notes: { treble: TREBLE_STAVE }, difficulty: 3, groupSize: [3, 4], accidentals: true, chromatic: 1,
+      mix: { readNotes: 1 },
     },
     {
-      id: "c3l4", title: "Steps and skips by ear",
-      intro: "Now the second note may be a step or a skip away.",
-      notes: { treble: "E4 F4 G4 A4 B4 C5 D5 E5" }, difficulty: 3,
-      dictation: { count: 1, maxStep: 2, keyGiven: true },
-      mix: { earDictation: 3, writeInterval: 1, readInterval: 1 }, intervals: [2, 3],
+      id: "k3l4", title: "Writing sharps, flats and naturals",
+      intro: "Place each note, then give it a ♯, ♭ or ♮ with the buttons under the stave. A note on the same line or space as one sharpened earlier in the bar starts sharpened too.",
+      notes: { treble: TREBLE_STAVE }, difficulty: 3, groupSize: [2, 3], accidentals: true, chromatic: 0.8,
+      mix: { writeNotes: 2, readNotes: 1 },
     },
   ],
-  test: test("c3t", {
-    notes: { treble: TREBLE_STAVE }, intervals: [2, 3],
-    dictation: { count: 1, maxStep: 2, keyGiven: true },
-    mix: { readNotes: 1, readInterval: 2, writeInterval: 2, earDictation: 2 },
+  test: test("k3t", {
+    notes: { treble: TREBLE_STAVE }, accidentals: true, chromatic: 0.7, groupSize: [1, 3],
+    mix: { readNotes: 3, writeNotes: 2 },
   }),
 }

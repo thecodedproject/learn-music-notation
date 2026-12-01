@@ -53,7 +53,7 @@ export function SettingsPanel({ settings, theme, onChange, onTheme, onResetProgr
         </section>
 
         <section className="setting">
-          <span className="settingLabel">Ear training tempo</span>
+          <span className="settingLabel">Playback speed</span>
           <div className="segmented">
             {TEMPOS.map(t => (
               <button key={t} type="button" className={settings.tempo == t ? "selected" : ""} onClick={() => { onChange({ tempo: t }); sample(t) }}>

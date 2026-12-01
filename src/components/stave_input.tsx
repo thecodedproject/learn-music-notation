@@ -1,6 +1,7 @@
 import { positionAtY, positionY, staveSpace, StaveLayout } from "music-lib/react"
 import { Clef, KeySignature, NamingSystem, Pitch, letterNames, noteLabel, pitchAtPosition, stavePosition } from "music-lib/theory"
 import { KeyboardEvent, PointerEvent, useRef, useState } from "react"
+import { accidentalInForce } from "../lib/music"
 import { Score } from "./score"
 import "./stave_input.css"
 
@@ -30,7 +31,8 @@ const MIDDLE = 4
 
 // StaveInput is a stave to write notes on. Press in a slot's column and drag up or down to
 // choose the note; let go to place it. A tap on a written note selects it, to nudge it a
-// step with the arrows or give it a sharp or flat.
+// step with the arrows or give it a sharp, flat or natural. A note placed is read the way
+// the key signature and the bar so far would have it.
 export function StaveInput(props: StaveInputProps): JSX.Element {
   const { clef, keySignature, given, value, onChange, extent, accidentals, locked, marks, naming, showName = true, onSound } = props
   const [selected, setSelected] = useState(() => Math.max(0, value.findIndex(v => v == undefined)))
@@ -51,13 +53,21 @@ export function StaveInput(props: StaveInputProps): JSX.Element {
     }
   }
 
+  // inForce is the accidental a note in the slot would have with none written: the one an
+  // earlier note on its line or space in the bar has, or else the key signature's
+  const inForce = (slot: number, p: Pitch) => {
+    const before = [...given, ...value.slice(0, slot).filter((v): v is Pitch => v != undefined)]
+    return accidentalInForce(before, p.letter, p.octave, keySignature)
+  }
+
   const placeAt = (slot: number, pos: number) => {
     const old = value[slot]
-    // keep the sharp or flat given to a note that hasn't moved
+    // keep the accidental given to a note that hasn't moved
     if (old != undefined && stavePosition(old, clef) == pos) {
       return
     }
-    set(slot, pitchAtPosition(clamp(pos), clef, keySignature))
+    const p = pitchAtPosition(clamp(pos), clef)
+    set(slot, { ...p, accidental: inForce(slot, p) })
   }
 
   const nextEmpty = (from: number) => {
@@ -85,10 +95,12 @@ export function StaveInput(props: StaveInputProps): JSX.Element {
     placeAt(selected, (p == undefined ? startPos(selected) - steps : stavePosition(p, clef)) + steps)
   }
 
+  // setAccidental writes an accidental before the selected note; pressing the one it
+  // already has takes it back to the one in force
   const setAccidental = (accidental: number) => {
     const p = value[selected]
     if (p != undefined) {
-      set(selected, { ...p, accidental: p.accidental == accidental ? 0 : accidental })
+      set(selected, { ...p, accidental: p.accidental == accidental ? inForce(selected, p) : accidental })
     }
   }
 
@@ -171,6 +183,8 @@ export function StaveInput(props: StaveInputProps): JSX.Element {
     } else if (accidentals && e.key == "-") {
       // b and f are letters, so a flat is typed as a minus
       setAccidental(-1)
+    } else if (accidentals && (e.key == "=" || e.key.toLowerCase() == "n")) {
+      setAccidental(0)
     } else {
       return
     }
@@ -241,6 +255,7 @@ export function StaveInput(props: StaveInputProps): JSX.Element {
             <>
               <button type="button" className={`toolButton${selectedPitch?.accidental == 1 ? " on" : ""}`} onClick={() => setAccidental(1)} aria-label="Sharp" disabled={selectedPitch == undefined}>♯</button>
               <button type="button" className={`toolButton${selectedPitch?.accidental == -1 ? " on" : ""}`} onClick={() => setAccidental(-1)} aria-label="Flat" disabled={selectedPitch == undefined}>♭</button>
+              <button type="button" className={`toolButton${selectedPitch?.accidental == 0 ? " on" : ""}`} onClick={() => setAccidental(0)} aria-label="Natural" disabled={selectedPitch == undefined}>♮</button>
             </>
           )}
           <button type="button" className="toolButton" onClick={() => set(selected, undefined)} aria-label="Clear the note" disabled={selectedPitch == undefined}>⌫</button>

@@ -1,8 +1,8 @@
-import { keyForSignature, keyScale, stavePosition } from "music-lib/theory"
-import { CHAPTERS, allLessons, findLesson } from "../course"
-import { LessonDef } from "../course/types"
-import { generateLesson, gradeNames, gradeWritten, kindCounts } from "./lesson_gen"
-import { noteKey, parsePitch, parsePitches, sameNote } from "./music"
+import { intervalBetween, intervalShortName, keyForSignature, keyScale, stavePosition } from "music-lib/theory"
+import { CHAPTERS, allLessons, findLesson, withKeys } from "../course"
+import { ChapterDef, LessonDef } from "../course/types"
+import { Exercise, generateLesson, gradeNames, gradeWritten, kindCounts } from "./lesson_gen"
+import { noteKey, parsePitch, parsePitches, sameNote, writtenAccidentals } from "./music"
 
 const lesson = (def: Partial<LessonDef>): LessonDef => ({ id: "t", title: "t", notes: {}, difficulty: 1, ...def })
 
@@ -14,7 +14,7 @@ describe("kindCounts", () => {
   })
 
   it("gives the remainder to the biggest share", () => {
-    const counts = kindCounts({ readNotes: 1, writeNotes: 1, earDictation: 1 }, 7)
+    const counts = kindCounts({ readNotes: 1, writeNotes: 1, readInterval: 1 }, 7)
     expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(7)
   })
 })
@@ -43,7 +43,7 @@ describe("generateLesson", () => {
   })
 
   it("asks about every new note early on", () => {
-    const ref = findLesson("c1", 2)!
+    const ref = findLesson("k1", 2)!
     const exercises = generateLesson(ref.lesson, 12, 3)
     const firstFew = exercises.slice(0, 4).flatMap(e => e.kind == "readNotes" ? e.notes : [])
     for (const n of parsePitches(ref.lesson.notes.treble)) {
@@ -60,68 +60,100 @@ describe("generateLesson", () => {
     }
   })
 
-  it("keeps dictation within its steps and the lesson's range", () => {
-    const def = lesson({
-      notes: { treble: "D4 E4 F4 G4 A4 B4 C5" },
-      dictation: { count: 4, maxStep: 2, keyGiven: true, keys: [0, 1] },
-      mix: { earDictation: 1 },
-    })
+  it("takes notes out of the key, and back, within the bar", () => {
+    const def = lesson({ notes: { treble: "E4 F4 G4 A4 B4 C5 D5" }, keySignatures: [1], chromatic: 1, groupSize: [3, 4], mix: { readNotes: 1 } })
     for (let seed = 1; seed <= 30; seed++) {
-      for (const ex of generateLesson(def, 4, seed)) {
-        if (ex.kind != "earDictation") throw Error("expected dictation")
-        const positions = [ex.given, ...ex.targets].map(p => stavePosition(p, "treble"))
-        expect(ex.targets.length).toBe(4)
-        positions.slice(1).forEach((p, i) => {
-          expect(Math.abs(p - positions[i])).toBeGreaterThanOrEqual(1)
-          expect(Math.abs(p - positions[i])).toBeLessThanOrEqual(2)
-        })
-        expect(Math.min(...positions)).toBeGreaterThanOrEqual(-1)
-        expect(Math.max(...positions)).toBeLessThanOrEqual(5)
-        // in G major, every F is sharp
-        const key = keyForSignature(ex.keySignature)
-        for (const p of [ex.given, ...ex.targets]) {
-          expect(keyScale(key).some(n => sameNote(n, p))).toBe(true)
+      for (const ex of generateLesson(def, 6, seed)) {
+        if (ex.kind != "readNotes") throw Error("expected reading")
+        const scale = keyScale(keyForSignature(1))
+        const outside = ex.notes.filter(n => !scale.some(s => sameNote(s, n)))
+        expect(outside.length).toBeGreaterThan(0)
+        expect(ex.accidentals).toBe(true)
+        for (const n of ex.notes) {
+          expect(Math.abs(n.accidental)).toBeLessThanOrEqual(1)
         }
       }
     }
   })
 
-  it("plays a scale from a note of the key it names", () => {
-    const def = lesson({ scales: { keys: [-2, -1, 0, 1, 2], startDegrees: [1, 3, 6] }, mix: { earScale: 1 } })
+  it("asks for interval sizes the lesson teaches, in its keys, without tritones", () => {
+    const def = lesson({
+      notes: { treble: "C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5" }, intervals: [3, 4, 5], keySignatures: [0, 2, -3],
+      mix: { readInterval: 1, writeInterval: 1 }, difficulty: 3,
+    })
     for (let seed = 1; seed <= 30; seed++) {
-      for (const ex of generateLesson(def, 4, seed)) {
-        if (ex.kind != "earScale") throw Error("expected a scale")
-        expect(ex.choices).toContain(ex.answer)
-        expect(new Set(ex.choices).size).toBe(ex.choices.length)
-        expect(ex.played!.length).toBe(8)
-        expect(sameNote(ex.played![0], ex.played![7])).toBe(true)
-        expect(ex.played![7].octave * 7 + ex.played![7].letter - (ex.played![0].octave * 7 + ex.played![0].letter)).toBe(7)
-      }
-    }
-  })
-
-  it("asks for intervals the lesson teaches", () => {
-    const def = lesson({ notes: { treble: "C4 D4 E4 F4 G4 A4 B4 C5" }, intervals: [3, 5], mix: { readInterval: 1, writeInterval: 1 }, difficulty: 3 })
-    for (let seed = 1; seed <= 20; seed++) {
       for (const ex of generateLesson(def, 6, seed)) {
         if (ex.kind == "readInterval") {
-          expect(["3rd", "5th"]).toContain(ex.answer)
-          expect(ex.choices).toEqual(["3rd", "5th"])
+          expect(["3rd", "4th", "5th"]).toContain(ex.answer)
+          expect(ex.choices).toEqual(["3rd", "4th", "5th"])
+          expect(["A", "d"]).not.toContain(intervalBetween(ex.notes[0], ex.notes[1]).quality)
         } else if (ex.kind == "writeInterval") {
-          expect([3, 5]).toContain(ex.interval)
+          expect([3, 4, 5]).toContain(ex.interval)
+          expect(ex.quality).toBeUndefined()
           const d = stavePosition(ex.target, "treble") - stavePosition(ex.given, "treble")
           expect(Math.abs(d) + 1).toBe(ex.interval)
           expect(Math.sign(d)).toBe(ex.direction == "up" ? 1 : -1)
         }
+        expect([0, 2, -3]).toContain(ex.keySignature)
+        // both notes are in the key
+        const notes = ex.kind == "readInterval" ? ex.notes : ex.kind == "writeInterval" ? [ex.given, ex.target] : []
+        const scale = keyScale(keyForSignature(ex.keySignature))
+        for (const n of notes) {
+          expect(scale.some(s => sameNote(s, n))).toBe(true)
+        }
       }
     }
   })
 
-  it("names intervals by quality when asked", () => {
-    const def = lesson({ notes: { treble: "C4 D4 E4 F4 G4 A4 B4 C5" }, intervals: [3], intervalQuality: true, mix: { readInterval: 1 } })
-    for (const ex of generateLesson(def, 8, 2)) {
-      if (ex.kind != "readInterval") throw Error("expected an interval")
-      expect(["m3", "M3"]).toContain(ex.answer)
+  it("names intervals up from the tonic as major or perfect", () => {
+    const def = lesson({
+      notes: { treble: "A3 B3 C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5 A5 B5 C6" }, intervals: [2, 3, 4, 5, 6, 7, 8],
+      intervalMode: "tonic", keySignatures: [-3, -2, -1, 0, 1, 2, 3], mix: { readInterval: 1 },
+    })
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const ex of generateLesson(def, 8, seed)) {
+        if (ex.kind != "readInterval") throw Error("expected an interval")
+        expect(sameNote(ex.notes[0], keyForSignature(ex.keySignature).tonic)).toBe(true)
+        expect(["M", "P"]).toContain(ex.answer[0])
+      }
+    }
+  })
+
+  it("offers every quality of an interval's size", () => {
+    const def = lesson({
+      notes: { treble: "C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5" }, intervals: [2, 3, 4, 5, 6, 7, 8],
+      intervalMode: "chromatic", keySignatures: [0, 1, -1], mix: { readInterval: 1 },
+    })
+    const answers = new Set<string>()
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const ex of generateLesson(def, 8, seed)) {
+        if (ex.kind != "readInterval") throw Error("expected an interval")
+        answers.add(ex.answer)
+        expect(ex.answer).toBe(intervalShortName(intervalBetween(ex.notes[0], ex.notes[1])))
+        expect(ex.choices).toContain(ex.answer)
+        const n = Number(ex.answer.slice(1))
+        const same = n == 4 ? ["P4", "A4"] : n == 5 ? ["P5", "d5"] : n == 8 ? ["P8"] : [`m${n}`, `M${n}`]
+        for (const label of same) {
+          expect(ex.choices).toContain(label)
+        }
+      }
+    }
+    // the tritone comes up, by both its names
+    expect(answers).toContain("A4")
+    expect(answers).toContain("d5")
+  })
+
+  it("asks to write intervals by quality, with accidentals", () => {
+    const def = lesson({
+      notes: { treble: "C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5" }, intervals: [3, 6],
+      intervalMode: "chromatic", keySignatures: [0], mix: { writeInterval: 1 }, difficulty: 4,
+    })
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const ex of generateLesson(def, 6, seed)) {
+        if (ex.kind != "writeInterval") throw Error("expected writing an interval")
+        expect(ex.accidentals).toBe(true)
+        expect(intervalShortName(intervalBetween(ex.given, ex.target))).toBe(ex.quality! + ex.interval)
+      }
     }
   })
 })
@@ -142,7 +174,59 @@ describe("grading", () => {
   })
 })
 
+describe("accidentals in the bar", () => {
+  it("cancels an accidental with a natural, and carries it otherwise", () => {
+    expect(writtenAccidentals(parsePitches("F#4 F4"), 0)).toEqual([1, 0])
+    expect(writtenAccidentals(parsePitches("F#4 F#4"), 1)).toEqual([undefined, undefined])
+    expect(writtenAccidentals(parsePitches("F#4 F#4"), 0)).toEqual([1, undefined])
+    expect(writtenAccidentals(parsePitches("F4 F#4 F5 F#5"), 1)).toEqual([0, 1, 0, 1])
+    // only on the same line or space: another octave keeps the key's
+    expect(writtenAccidentals(parsePitches("Bb4 B5"), 0)).toEqual([-1, undefined])
+  })
+})
+
 describe("the course", () => {
+  it("has no exercises in a key before it's taught, then mixes the keys met", () => {
+    const keysOf = (ref: { lesson: LessonDef }) => new Set(ref.lesson.keySignatures)
+    const refs = allLessons()
+    const firstKeyLesson = refs.findIndex(r => (r.lesson.newKeys ?? []).length > 0)
+    for (const ref of refs.slice(0, firstKeyLesson)) {
+      expect([ref.lesson.id, [...keysOf(ref)]]).toEqual([ref.lesson.id, [0]])
+    }
+    const later = refs.filter(r => r.chapterIndex >= 5)
+    expect(later.some(r => keysOf(r).size >= 7)).toBe(true)
+    // lessons that mix keys really do put exercises in more than one
+    for (const ref of refs.filter(r => keysOf(r).size > 2)) {
+      const sigs = new Set<number>()
+      for (let seed = 1; seed <= 5; seed++) {
+        generateLesson(ref.lesson, 12, seed).forEach((e: Exercise) => sigs.add(e.keySignature))
+      }
+      expect([ref.lesson.id, sigs.size > 1]).toEqual([ref.lesson.id, true])
+    }
+  })
+
+  it("weights a chapter's new keys to half", () => {
+    const chapters: ChapterDef[] = [{
+      id: "x", title: "x", description: "x",
+      lessons: [
+        { id: "x1", title: "x", notes: {}, difficulty: 1, newKeys: [1, -1] },
+        { id: "x2", title: "x", notes: {}, difficulty: 1 },
+      ],
+      test: { id: "xt", title: "x", notes: {}, difficulty: 5 },
+    }]
+    const [chapter] = withKeys(chapters)
+    expect([...chapter.lessons[1].keySignatures!].sort()).toEqual([-1, 0, 0, 1])
+    expect(chapter.test.keys).toEqual([-1, 0, 1])
+  })
+
+  it("has no ear training", () => {
+    for (const ref of allLessons()) {
+      for (const kind of Object.keys(ref.lesson.mix ?? {})) {
+        expect(["readNotes", "writeNotes", "readKey", "readInterval", "writeInterval"]).toContain(kind)
+      }
+    }
+  })
+
   it("makes every test longer than a lesson", () => {
     for (const chapter of CHAPTERS) {
       expect(chapter.test.exerciseCount).toBe(16)

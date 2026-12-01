@@ -7,7 +7,7 @@ export interface ExerciseProps<E extends Exercise = Exercise> {
   settings: Settings
   locked: boolean // answered: no more changes
   revealed: boolean // whether the answer was right has been shown
-  // playBack is played before the answer is revealed, for exercises answered by ear: what
-  // was heard (or written) once more, to compare with what's shown next
+  // playBack is played before the answer is revealed: an interval shown or written, to
+  // hear it before finding out whether it was right
   onAnswer: (correct: boolean, playBack?: Pitch[]) => void
 }

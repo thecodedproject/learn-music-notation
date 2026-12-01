@@ -10,14 +10,14 @@ Everything is open from the start, and progress is kept in the browser.
 - **Read notes**: name the notes on the stave by tapping letter keys (C to B, or Do to Ti with
   solfège on in settings). The octave doesn't matter; sharps and flats do once they're taught.
 - **Write notes**: put named notes on the stave. Press in a slot and drag up or down to choose
-  the line or space, then nudge with ▲▼, add ♯/♭, or type letters and arrows on a keyboard.
-- **Intervals**: name the interval between two notes (2nd, 3rd... then m3, P5...), or write the
-  note an interval above or below one given.
+  the line or space, then nudge with ▲▼, add ♯/♭/♮, or type letters and arrows on a keyboard.
+- **Intervals**: name the interval between two notes, or write the note an interval above or
+  below one given: first by size (2nd, 3rd...), then by quality in the context of the key (M3,
+  m3, P5, d5...).
 - **Key signatures**: name the major key a key signature is for.
-- **Hear a scale**: the first note is shown, a major scale is played up from it (from any degree
-  in later lessons), and you name the key.
-- **Dictation**: the first note is shown and played, then more notes are. Write them on the stave.
-  Harder lessons add more notes, wider leaps, and leave the key signature out.
+
+Ear training (hearing intervals, scales and dictation) is left to a separate app. Notes still
+sound as they're named or placed, and an interval is played once it's answered.
 
 ## The course
 
@@ -25,18 +25,22 @@ Chapters live in `src/course/`, one file each, as data: the notes each lesson te
 written `"E4 G4 F#5"`), the mix of exercise kinds and how hard each is. `src/lib/lesson_gen.ts`
 turns a lesson into exercises.
 
-1. Treble clef: lines
-2. Treble clef: spaces
-3. Steps and skips (first intervals, first notes by ear)
-4. Beyond the treble stave (ledger lines, 4ths, 5ths, octaves)
-5. Bass clef
-6. Both clefs
-7. Sharps and flats
-8. Key signatures (and hearing scales)
-9. Major, minor and perfect intervals (and longer dictation)
+Key signatures come in early and keep coming back. A lesson names the keys it teaches
+(`newKeys`); from then on, unless a lesson says otherwise, every exercise is written under one of
+the keys met so far, with the chapter's new keys making up half (`withKeys` in
+`src/course/index.ts`). So the key signature has to be read every time.
 
-Still to come: rhythm and note lengths (an entry toolbar for durations and rests), minor keys and
-modes, triads and chord symbols, melody fragments from Bach, seventh chords, and solfège.
+1. The treble stave
+2. Beyond the stave (ledger lines, middle C)
+3. Sharps, flats and naturals (and how an accidental lasts the bar)
+4. Key signatures: G and F major
+5. The bass clef (in every key so far)
+6. More keys: D, A, B♭ and E♭ major
+7. Interval sizes (counting letters, in any key)
+8. Interval quality (major, minor, perfect, the tritone, and notes outside the key)
+
+Still to come: more keys (four sharps or flats and up), minor keys, rhythm and note lengths,
+triads and chord symbols.
 
 ## Music theory, the stave and sound
 

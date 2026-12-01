@@ -8,7 +8,7 @@ export type Theme = typeof THEMES[number]
 export const TEMPOS = ["slow", "normal", "fast"] as const
 export type Tempo = typeof TEMPOS[number]
 
-// the beats a minute phrases are played at, at each tempo
+// the beats a minute notes are played back at, at each tempo
 export const TEMPO_BPM: Record<Tempo, number> = { slow: 60, normal: 84, fast: 112 }
 
 export const NAMINGS = ["letters", "solfege"] as const
@@ -20,7 +20,7 @@ export const MAX_GOAL = 40
 
 export interface Settings {
   naming: NamingSystem // name notes C D E, or Do Re Mi
-  tempo: Tempo // how fast phrases are played for ear training
+  tempo: Tempo // how fast notes are played back after an answer
   playWhilePlacing: boolean // sound each note as it's placed on the stave
   volume: number // 0-1
   exerciseCount: number // per lesson; tests set their own

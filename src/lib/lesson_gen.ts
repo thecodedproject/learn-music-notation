@@ -3,19 +3,20 @@
 
 import {
   Clef,
+  IntervalQuality,
   KeySignature,
   Pitch,
+  SpelledInterval,
   intervalBetween,
   intervalNumberName,
   intervalShortName,
+  isPerfectNumber,
   keyForSignature,
   keyName,
-  keyScale,
   pitchAtPosition,
-  scaleFrom,
   stavePosition,
 } from "music-lib/theory"
-import { Difficulty, EXERCISE_KINDS, ExerciseKind, LessonDef } from "../course/types"
+import { Difficulty, EXERCISE_KINDS, ExerciseKind, IntervalMode, LessonDef } from "../course/types"
 import { noteKey, parsePitches, positionRange, sameNote } from "./music"
 import { Rng, seededRng, shuffle } from "./random"
 
@@ -32,7 +33,7 @@ export interface ReadNotesExercise extends StaveSpec {
   accidentals: boolean // whether the answer can be sharpened or flattened
 }
 
-// WriteNotesExercise: write notes with the names given, in any octave unless strict
+// WriteNotesExercise: write notes with the names given, in any octave
 export interface WriteNotesExercise extends StaveSpec {
   kind: "writeNotes"
   targets: Pitch[] // the notes asked for, in the octave shown if the answer was wrong
@@ -42,9 +43,9 @@ export interface WriteNotesExercise extends StaveSpec {
 
 // ChoiceExercise: pick the right one of a few named choices
 export interface ChoiceExercise extends StaveSpec {
-  kind: "readInterval" | "readKey" | "earScale"
+  kind: "readInterval" | "readKey"
   notes: Pitch[] // shown on the stave
-  played?: Pitch[] // played, for exercises answered by ear
+  played?: Pitch[] // played once the answer is chosen
   choices: string[]
   answer: string
 }
@@ -54,16 +55,9 @@ export interface WriteIntervalExercise extends StaveSpec {
   kind: "writeInterval"
   given: Pitch
   interval: number
+  quality?: IntervalQuality // asked for by quality too, if set
   direction: "up" | "down"
   target: Pitch
-  extent: [number, number]
-}
-
-// EarDictationExercise: write the notes heard after the given one, octave and all
-export interface EarDictationExercise extends StaveSpec {
-  kind: "earDictation"
-  given: Pitch
-  targets: Pitch[]
   accidentals: boolean
   extent: [number, number]
 }
@@ -73,7 +67,6 @@ export type Exercise =
   | WriteNotesExercise
   | ChoiceExercise
   | WriteIntervalExercise
-  | EarDictationExercise
 
 // the usual share of reading and writing at each difficulty, when a lesson doesn't set
 // its own mix
@@ -95,6 +88,13 @@ const GROUP_SIZE: Record<Difficulty, [number, number]> = {
 }
 
 const REVIEW_SHARE = 0.3
+
+// how often an interval exercise in a key asks about its tritone, when the lesson's sizes
+// include one: it's a single pair in each key, so by chance it would hardly come up
+const TRITONE_SHARE = 0.25
+
+// how often an interval exercise outside the key alters one of its notes
+const CHROMATIC_SHARE = 0.6
 
 // kindCounts shares count exercises among the kinds by the mix's weights
 export function kindCounts(mix: Partial<Record<ExerciseKind, number>>, count: number): Map<ExerciseKind, number> {
@@ -147,7 +147,7 @@ const between = (lo: number, hi: number, rng: Rng) => lo + Math.floor(rng() * (h
 
 // underKey gives a natural pitch the accidental its key signature gives its letter, and
 // leaves one written with an accidental as it is
-function underKey(p: Pitch, keySignature: KeySignature, clef: Clef): Pitch {
+export function underKey(p: Pitch, keySignature: KeySignature, clef: Clef): Pitch {
   return p.accidental != 0 ? p : pitchAtPosition(stavePosition(p, clef), clef, keySignature)
 }
 
@@ -190,7 +190,7 @@ function sameExercise(a: Exercise, b: Exercise): boolean {
 
 // pickNotes chooses notes from the pool: those from the queue of new notes first, then new
 // notes and some review at random, never the same note twice running
-function pickNotes(pool: Pool, queue: Pitch[], k: number, rng: Rng): Pitch[] {
+function pickNotes(pool: Pool, queue: Pitch[], k: number, reviewShare: number, rng: Rng): Pitch[] {
   const out: Pitch[] = []
   while (out.length < k) {
     const prev = out[out.length - 1]
@@ -198,7 +198,7 @@ function pickNotes(pool: Pool, queue: Pitch[], k: number, rng: Rng): Pitch[] {
     if (queue.length > 0) {
       next = queue.shift()!
     } else {
-      const fromReview = pool.review.length > 0 && (pool.fresh.length == 0 || rng() < REVIEW_SHARE)
+      const fromReview = pool.review.length > 0 && (pool.fresh.length == 0 || rng() < reviewShare)
       next = pick(fromReview ? pool.review : pool.fresh, rng)
     }
     const all = [...pool.fresh, ...pool.review]
@@ -206,6 +206,32 @@ function pickNotes(pool: Pool, queue: Pitch[], k: number, rng: Rng): Pitch[] {
       continue
     }
     out.push(next)
+  }
+  return out
+}
+
+// alter takes a note out of its key: a sharpened or flattened note back to natural, and a
+// natural one up or down a semitone to a black key
+export function alter(p: Pitch, rng: Rng): Pitch {
+  if (p.accidental != 0) {
+    return { ...p, accidental: 0 }
+  }
+  // E and B have no sharp, nor C and F a flat, on a black key
+  const up = p.letter == 2 || p.letter == 6 ? false : p.letter == 0 || p.letter == 3 ? true : rng() < 0.5
+  return { ...p, accidental: up ? 1 : -1 }
+}
+
+// chromaticise takes one note of a group out of the key, and sometimes has the same line
+// or space come back later in the bar: still altered (the accidental carries on), or back
+// to the key (cancelled with an accidental of its own)
+function chromaticise(notes: Pitch[], rng: Rng): Pitch[] {
+  const out = [...notes]
+  const i = out.length >= 2 ? between(0, out.length - 2, rng) : 0
+  const original = out[i]
+  const altered = alter(original, rng)
+  out[i] = altered
+  if (out.length >= 2 && rng() < 0.6) {
+    out[between(i + 1, out.length - 1, rng)] = rng() < 0.5 ? altered : original
   }
   return out
 }
@@ -224,70 +250,119 @@ export function makeExercise(
   const accidentals = lesson.accidentals ?? false
   const [minGroup, maxGroup] = lesson.groupSize ?? GROUP_SIZE[lesson.difficulty]
 
+  // the notes to read or write, under the key, and sometimes taken out of it
+  const noteGroup = () => {
+    const picked = pickNotes(pool, queue.get(clef)!, between(minGroup, maxGroup, rng), lesson.reviewShare ?? REVIEW_SHARE, rng)
+    const notes = picked.map(p => underKey(p, keySignature, clef))
+    return (lesson.chromatic ?? 0) > rng() ? chromaticise(notes, rng) : notes
+  }
+
   switch (kind) {
     case "readNotes": {
-      const notes = pickNotes(pool, queue.get(clef)!, between(minGroup, maxGroup, rng), rng)
-      return { kind, clef, keySignature, notes: notes.map(p => underKey(p, keySignature, clef)), accidentals: accidentals || keySignature != 0 }
-    }
-    case "writeNotes": {
-      const notes = pickNotes(pool, queue.get(clef)!, between(minGroup, maxGroup, rng), rng)
+      const notes = noteGroup()
       return {
-        kind, clef, keySignature,
-        targets: notes.map(p => underKey(p, keySignature, clef)),
-        accidentals,
-        extent: writingExtent(all, clef),
+        kind, clef, keySignature, notes,
+        accidentals: accidentals || keySignature != 0 || notes.some(n => n.accidental != 0),
       }
     }
+    case "writeNotes": {
+      return { kind, clef, keySignature, targets: noteGroup(), accidentals, extent: writingExtent(all, clef) }
+    }
     case "readInterval":
-      return readInterval(lesson, clef, all, rng)
+      return readInterval(lesson, clef, keySignature, all, rng)
     case "writeInterval":
-      return writeInterval(lesson, clef, all, rng)
+      return writeInterval(lesson, clef, keySignature, all, rng)
     case "readKey":
       return readKey(lesson, clef, rng)
-    case "earScale":
-      return earScale(lesson, clef, rng)
-    case "earDictation":
-      return earDictation(lesson, clef, all, rng)
   }
 }
 
-// the pairs of notes from the pool an interval of the lesson's apart
-function intervalPairs(lesson: LessonDef, clef: Clef, notes: Pitch[]): [Pitch, Pitch][] {
+const isTritone = (i: SpelledInterval) =>
+  (i.number == 4 && i.quality == "A") || (i.number == 5 && i.quality == "d")
+
+// the pairs of notes in the key, within the lesson's range, an interval of the lesson's
+// apart: lowest first
+export function intervalPairs(lesson: LessonDef, clef: Clef, keySignature: KeySignature, notes: Pitch[]): [Pitch, Pitch][] {
+  const mode = lesson.intervalMode ?? "size"
   const numbers = lesson.intervals ?? [2, 3]
+  const [lo, hi] = notes.length == 0 ? [0, 8] : positionRange(notes, clef)
+  const tonic = keyForSignature(keySignature).tonic
   const pairs: [Pitch, Pitch][] = []
-  for (const a of notes) {
-    for (const b of notes) {
-      const d = stavePosition(b, clef) - stavePosition(a, clef)
-      if (d > 0 && numbers.includes(d + 1)) {
-        pairs.push([a, b])
-      }
+  for (let a = lo; a <= hi; a++) {
+    for (const n of numbers) {
+      if (a + n - 1 > hi) continue
+      const low = pitchAtPosition(a, clef, keySignature)
+      const high = pitchAtPosition(a + n - 1, clef, keySignature)
+      // a tritone's size alone would pass a diminished 5th off as a 5th
+      if (mode == "size" && isTritone(intervalBetween(low, high))) continue
+      if (mode == "tonic" && !sameNote(low, tonic)) continue
+      pairs.push([low, high])
     }
   }
   return pairs
 }
 
-const intervalLabel = (lesson: LessonDef, a: Pitch, b: Pitch) => {
-  const i = intervalBetween(a, b)
-  return lesson.intervalQuality ? intervalShortName(i) : intervalNumberName(i.number)
+// the qualities an interval exercise may ask about: those of a major key, and the tritone
+const TAUGHT_QUALITY = (i: SpelledInterval) => i.quality == "M" || i.quality == "m" || i.quality == "P" || isTritone(i)
+
+// pickPair chooses two notes for an interval exercise, lowest first
+function pickPair(lesson: LessonDef, clef: Clef, keySignature: KeySignature, notes: Pitch[], rng: Rng): [Pitch, Pitch] {
+  const mode = lesson.intervalMode ?? "size"
+  const pairs = intervalPairs(lesson, clef, keySignature, notes)
+  if (pairs.length == 0) {
+    throw Error(`lesson ${lesson.id} has no notes an interval of its apart in key ${keySignature}`)
+  }
+  const tritones = pairs.filter(([a, b]) => isTritone(intervalBetween(a, b)))
+  const others = pairs.filter(([a, b]) => !isTritone(intervalBetween(a, b)))
+  const [low, high] = tritones.length > 0 && (others.length == 0 || rng() < TRITONE_SHARE)
+    ? pick(tritones, rng)
+    : pick(others, rng)
+  if (mode != "chromatic" || rng() >= CHROMATIC_SHARE) {
+    return [low, high]
+  }
+  // take one of the notes out of the key, so long as the interval is still one taught
+  const options: [Pitch, Pitch][] = []
+  for (const which of [0, 1]) {
+    for (const d of [-1, 1]) {
+      const pair: [Pitch, Pitch] = [low, high]
+      const p = pair[which]
+      const altered = { ...p, accidental: p.accidental + d }
+      if (Math.abs(altered.accidental) > 1) continue
+      pair[which] = altered
+      try {
+        if (TAUGHT_QUALITY(intervalBetween(pair[0], pair[1]))) options.push(pair)
+      } catch {
+        // no name for it
+      }
+    }
+  }
+  return options.length > 0 ? pick(options, rng) : [low, high]
 }
 
-// the names an interval might be mistaken for: its neighbours in size
+const intervalLabel = (mode: IntervalMode, a: Pitch, b: Pitch) => {
+  const i = intervalBetween(a, b)
+  return mode == "size" ? intervalNumberName(i.number) : intervalShortName(i)
+}
+
+// the qualities each interval size is named with
+function qualityLabels(n: number): string[] {
+  const labels = isPerfectNumber(n) ? [`P${n}`] : [`m${n}`, `M${n}`]
+  if (n == 4) labels.push("A4")
+  if (n == 5) labels.push("d5")
+  return labels
+}
+
+// intervalChoices are the names an interval might be mistaken for: every quality of its
+// size, so a near miss is a miss, then others of its neighbours in size
 function intervalChoices(lesson: LessonDef, answer: string, rng: Rng): string[] {
   const numbers = lesson.intervals ?? [2, 3]
-  if (!lesson.intervalQuality) {
+  if ((lesson.intervalMode ?? "size") == "size") {
     return numbers.map(intervalNumberName)
   }
-  const all: string[] = []
-  for (const n of numbers) {
-    const simple = (n - 1) % 7
-    const perfect = simple == 0 || simple == 3 || simple == 4
-    all.push(...(perfect ? [`P${n}`] : [`m${n}`, `M${n}`]))
-  }
-  // the augmented 4th and diminished 5th, whenever there are 4ths or 5ths
-  if (numbers.includes(4)) all.push("A4")
-  if (numbers.includes(5)) all.push("d5")
-  const others = shuffle(all.filter(l => l != answer), rng).slice(0, 5)
-  return sortIntervalNames([answer, ...others])
+  const size = Number(answer.slice(1))
+  const same = qualityLabels(size)
+  const rest = shuffle(numbers.filter(n => n != size).flatMap(qualityLabels), rng)
+  return sortIntervalNames([answer, ...same, ...rest].filter((l, i, all) => all.indexOf(l) == i).slice(0, 6))
 }
 
 function sortIntervalNames(names: string[]): string[] {
@@ -296,34 +371,35 @@ function sortIntervalNames(names: string[]): string[] {
     Number(a.slice(1)) - Number(b.slice(1)) || order.indexOf(a[0]) - order.indexOf(b[0]))
 }
 
-function readInterval(lesson: LessonDef, clef: Clef, notes: Pitch[], rng: Rng): ChoiceExercise {
-  const pairs = intervalPairs(lesson, clef, notes)
-  if (pairs.length == 0) {
-    throw Error(`lesson ${lesson.id} has no notes an interval of its apart`)
-  }
-  const [low, high] = pick(pairs, rng)
-  const shown = rng() < 0.5 ? [low, high] : [high, low]
-  const answer = intervalLabel(lesson, low, high)
+function readInterval(lesson: LessonDef, clef: Clef, keySignature: KeySignature, notes: Pitch[], rng: Rng): ChoiceExercise {
+  const mode = lesson.intervalMode ?? "size"
+  const [low, high] = pickPair(lesson, clef, keySignature, notes, rng)
+  // up from the tonic is just that; otherwise either way
+  const shown = mode == "tonic" || rng() < 0.5 ? [low, high] : [high, low]
+  const answer = intervalLabel(mode, low, high)
   return {
-    kind: "readInterval", clef, keySignature: 0,
+    kind: "readInterval", clef, keySignature,
     notes: shown, played: shown,
     choices: intervalChoices(lesson, answer, rng), answer,
   }
 }
 
-function writeInterval(lesson: LessonDef, clef: Clef, notes: Pitch[], rng: Rng): WriteIntervalExercise {
-  const [low, high] = pick(intervalPairs(lesson, clef, notes), rng)
-  // going down is harder, so only once intervals are familiar
-  const down = lesson.difficulty >= 3 && rng() < 0.5
-  const extent = writingExtent(notes, clef)
-  const given = down ? high : low
-  const target = down ? low : high
+function writeInterval(lesson: LessonDef, clef: Clef, keySignature: KeySignature, notes: Pitch[], rng: Rng): WriteIntervalExercise {
+  const mode = lesson.intervalMode ?? "size"
+  const [low, high] = pickPair(lesson, clef, keySignature, notes, rng)
+  // going down is harder, so only once intervals are familiar; up from the tonic is up
+  const down = mode != "tonic" && lesson.difficulty >= 3 && rng() < 0.5
+  const interval = intervalBetween(low, high)
   return {
-    kind: "writeInterval", clef, keySignature: 0,
-    given, target,
-    interval: stavePosition(high, clef) - stavePosition(low, clef) + 1,
+    kind: "writeInterval", clef, keySignature,
+    given: down ? high : low,
+    target: down ? low : high,
+    interval: interval.number,
+    quality: mode == "size" ? undefined : interval.quality,
     direction: down ? "down" : "up",
-    extent,
+    // by quality, the note the key gives may not be the one wanted
+    accidentals: mode != "size",
+    extent: writingExtent(notes, clef),
   }
 }
 
@@ -336,76 +412,6 @@ function readKey(lesson: LessonDef, clef: Clef, rng: Rng): ChoiceExercise {
     kind: "readKey", clef, keySignature: sig, notes: [],
     choices: [sig, ...others].sort((a, b) => a - b).map(k => keyName(keyForSignature(k))),
     answer,
-  }
-}
-
-// octaveFor picks the octave that puts the note nearest the middle of the lower stave,
-// leaving the scale room to rise
-function octaveFor(note: Pitch, clef: Clef): number {
-  let best = 4
-  for (let o = 1; o <= 6; o++) {
-    const pos = stavePosition({ ...note, octave: o }, clef)
-    if (Math.abs(pos - 1) < Math.abs(stavePosition({ ...note, octave: best }, clef) - 1)) {
-      best = o
-    }
-  }
-  return best
-}
-
-function earScale(lesson: LessonDef, clef: Clef, rng: Rng): ChoiceExercise {
-  const spec = lesson.scales ?? { keys: [0, 1, -1], startDegrees: [1] }
-  const mode = spec.minor ? "minor" : "major"
-  const sig = pick(spec.keys, rng)
-  const key = keyForSignature(sig, mode)
-  const degree = pick(spec.startDegrees, rng)
-  const start = keyScale(key)[degree - 1]
-  const pitches = scaleFrom(key, degree, octaveFor({ ...start, octave: 4 }, clef))
-  // the keys it could be mistaken for are those whose scales have the starting note in
-  // them too
-  const plausible = spec.keys.filter(k => k != sig && keyScale(keyForSignature(k, mode)).some(n => sameNote(n, start)))
-  const rest = spec.keys.filter(k => k != sig && !plausible.includes(k))
-  const others = [...shuffle(plausible, rng), ...shuffle(rest, rng)].slice(0, 3)
-  return {
-    kind: "earScale", clef, keySignature: 0,
-    notes: [pitches[0]], played: pitches,
-    choices: [sig, ...others].sort((a, b) => a - b).map(k => keyName(keyForSignature(k, mode))),
-    answer: keyName(key),
-  }
-}
-
-function earDictation(lesson: LessonDef, clef: Clef, notes: Pitch[], rng: Rng): EarDictationExercise {
-  const spec = lesson.dictation ?? { count: 1, maxStep: 1, keyGiven: true }
-  const sig = pick(spec.keys ?? [0], rng)
-  const key = keyForSignature(sig)
-  const [lo, hi] = notes.length == 0 ? [0, 8] : positionRange(notes, clef)
-  // start on the tonic, third or fifth of the key where the lesson's notes reach one
-  const chordTones = [0, 2, 4].map(d => keyScale(key)[d].letter)
-  const starts: number[] = []
-  for (let pos = lo; pos <= hi; pos++) {
-    if (chordTones.includes(pitchAtPosition(pos, clef, sig).letter)) {
-      starts.push(pos)
-    }
-  }
-  let pos = starts.length > 0 ? pick(starts, rng) : between(lo, hi, rng)
-  const positions = [pos]
-  for (let i = 0; i < spec.count; i++) {
-    const steps: number[] = []
-    for (let d = -spec.maxStep; d <= spec.maxStep; d++) {
-      if (d != 0 && pos + d >= lo && pos + d <= hi) {
-        steps.push(d)
-      }
-    }
-    pos += pick(steps, rng)
-    positions.push(pos)
-  }
-  const pitches = positions.map(p => pitchAtPosition(p, clef, sig))
-  return {
-    kind: "earDictation", clef,
-    keySignature: spec.keyGiven ? sig : 0,
-    given: pitches[0],
-    targets: pitches.slice(1),
-    accidentals: !spec.keyGiven && sig != 0,
-    extent: writingExtent(notes, clef),
   }
 }
 

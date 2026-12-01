@@ -1,15 +1,14 @@
-import { NamingSystem, Pitch, intervalNumberName, midiNumber, noteLabel } from "music-lib/theory"
+import { NamingSystem, Pitch, intervalName, intervalNumberName, midiNumber, noteLabel } from "music-lib/theory"
 import { useState } from "react"
-import { EarDictationExercise, WriteIntervalExercise, WriteNotesExercise, gradeWritten } from "../../lib/lesson_gen"
+import { WriteIntervalExercise, WriteNotesExercise, gradeWritten } from "../../lib/lesson_gen"
 import { player } from "../../lib/player"
 import { StaveInput } from "../stave_input"
-import { PlayButtons } from "./play_buttons"
 import { ExerciseProps } from "./types"
 
-type Ex = WriteNotesExercise | WriteIntervalExercise | EarDictationExercise
+type Ex = WriteNotesExercise | WriteIntervalExercise
 
-// WriteExercise asks for notes to be written on the stave: notes named, the note an
-// interval from one given, or notes heard after one given
+// WriteExercise asks for notes to be written on the stave: notes named, or the note an
+// interval from one given
 export function WriteExercise({ exercise, settings, locked, revealed, onAnswer }: ExerciseProps<Ex>): JSX.Element {
   const { given, targets, strict } = describe(exercise)
   const [written, setWritten] = useState<(Pitch | undefined)[]>(() => targets.map(() => undefined))
@@ -25,8 +24,8 @@ export function WriteExercise({ exercise, settings, locked, revealed, onAnswer }
       : [...given, ...written.filter((p): p is Pitch => p != undefined)])
   }
 
-  // notes sound as they're placed only when naming them: an interval or a phrase heard
-  // could otherwise be found by ear, note by note
+  // notes sound as they're placed only when naming them: an interval could otherwise be
+  // found by ear
   const sound = (p: Pitch) => {
     if (settings.playWhilePlacing && exercise.kind == "writeNotes") {
       player.playNote(midiNumber(p), 0.5)
@@ -37,11 +36,6 @@ export function WriteExercise({ exercise, settings, locked, revealed, onAnswer }
   return (
     <div className="exercise">
       <h2 className="exercisePrompt">{prompt(exercise, settings.naming)}</h2>
-      {exercise.kind == "earDictation" && (
-        <div className="stage compact">
-          <PlayButtons pitches={[exercise.given, ...exercise.targets]} tempo={settings.tempo} />
-        </div>
-      )}
       <div className="exerciseAnswer">
         <StaveInput
           clef={exercise.clef}
@@ -50,7 +44,7 @@ export function WriteExercise({ exercise, settings, locked, revealed, onAnswer }
           value={written}
           onChange={setWritten}
           extent={exercise.extent}
-          accidentals={exercise.kind == "writeInterval" ? false : exercise.accidentals}
+          accidentals={exercise.accidentals}
           locked={locked}
           marks={revealed ? marks : undefined}
           naming={settings.naming}
@@ -72,7 +66,6 @@ function describe(ex: Ex): { given: Pitch[], targets: Pitch[], strict: boolean }
   switch (ex.kind) {
     case "writeNotes": return { given: [], targets: ex.targets, strict: false }
     case "writeInterval": return { given: [ex.given], targets: [ex.target], strict: true }
-    case "earDictation": return { given: [ex.given], targets: ex.targets, strict: true }
   }
 }
 
@@ -82,11 +75,11 @@ function prompt(ex: Ex, naming: NamingSystem): string {
       const names = ex.targets.map(p => noteLabel(p, naming)).join(" ")
       return ex.targets.length == 1 ? `Write ${names}` : `Write ${names}, in order`
     }
-    case "writeInterval":
-      return `Write the note a ${intervalNumberName(ex.interval)} ${ex.direction == "up" ? "above" : "below"} this one`
-    case "earDictation":
-      return ex.targets.length == 1
-        ? "Listen, then write the note that comes after this one"
-        : `Listen, then write the ${ex.targets.length} notes that come after this one`
+    case "writeInterval": {
+      const name = ex.quality == undefined
+        ? intervalNumberName(ex.interval)
+        : intervalName({ number: ex.interval, quality: ex.quality })
+      return `Write the note ${/^[aeiou]/.test(name) ? "an" : "a"} ${name} ${ex.direction == "up" ? "above" : "below"} this one`
+    }
   }
 }
