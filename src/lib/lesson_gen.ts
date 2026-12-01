@@ -45,7 +45,7 @@ export interface WriteNotesExercise extends StaveSpec {
 export interface ChoiceExercise extends StaveSpec {
   kind: "readInterval" | "readKey"
   notes: Pitch[] // shown on the stave
-  played?: Pitch[] // played once the answer is chosen
+  played?: Pitch[] // played as the exercise appears
   choices: string[]
   answer: string
 }

@@ -3,8 +3,8 @@ import { useEffect, useState } from "react"
 // The screens are picked by the part of the address after the #, which works on a
 // static host with no server to route anything:
 //   #/                   the chapters
-//   #/chapter/c1         a chapter's lessons
-//   #/lesson/c1/0        a lesson (the one after the last is the chapter's test)
+//   #/chapter/k1         a chapter's lessons
+//   #/lesson/k1/0        a lesson (the one after the last is the chapter's test)
 //   #/progress           practice over the weeks
 export type Route =
   | { screen: "home" }
